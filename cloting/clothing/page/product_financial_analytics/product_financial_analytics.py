@@ -19,16 +19,16 @@ ALLOWED_ROLES = {
 INACTIVE_BOOKING_STATUSES = ("Cancelled", "Expired", "Rejected")
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET", "POST"])
 def get_dashboard_data(
-	from_date=None,
-	to_date=None,
-	company=None,
-	branch=None,
-	warehouse=None,
-	category=None,
-	rental_costume=None,
-	customer=None,
+	from_date: str | None = None,
+	to_date: str | None = None,
+	company: str | None = None,
+	branch: str | None = None,
+	warehouse: str | None = None,
+	category: str | None = None,
+	rental_costume: str | None = None,
+	customer: str | None = None,
 ):
 	_validate_access()
 	filters = _validate_filters(
@@ -66,8 +66,13 @@ def get_dashboard_data(
 	}
 
 
-@frappe.whitelist()
-def get_product_detail(item_code, from_date=None, to_date=None, company=None):
+@frappe.whitelist(methods=["GET", "POST"])
+def get_product_detail(
+	item_code: str,
+	from_date: str | None = None,
+	to_date: str | None = None,
+	company: str | None = None,
+):
 	_validate_access()
 	filters = _validate_filters(
 		from_date=from_date,
@@ -178,7 +183,7 @@ def _validate_filters(
 	elif not company:
 		frappe.throw(_("Please select a company."))
 
-	if branch and not frappe.db.exists("Branch", branch):
+	if branch and not frappe.db.exists("B  \\ranch", branch):
 		frappe.throw(_("Invalid branch."))
 	if warehouse and not frappe.get_list(
 		"Warehouse",

@@ -147,8 +147,8 @@ def _update_booking_after_handover(booking):
 		booking.db_set("booking_status", "Rented Out")
 
 
-@frappe.whitelist()
-def confirm_rental_handover(handover):
+@frappe.whitelist(methods=["POST"])
+def confirm_rental_handover(handover: str):
 	doc = frappe.get_doc("Rental Handover", handover)
 	frappe.has_permission(doc, "submit", throw=True)
 	if doc.docstatus == 0:

@@ -9,8 +9,13 @@ from frappe.utils import flt, getdate, now_datetime
 ALLOWED_ROLES = {"System Manager", "Owner", "Sales Manager", "Stock Manager"}
 
 
-@frappe.whitelist()
-def get_dashboard_data(from_date=None, to_date=None, company=None, warehouse=None):
+@frappe.whitelist(methods=["GET", "POST"])
+def get_dashboard_data(
+	from_date: str | None = None,
+	to_date: str | None = None,
+	company: str | None = None,
+	warehouse: str | None = None,
+):
 	_validate_access()
 	from_date, to_date = _validate_dates(from_date, to_date)
 	company = _validate_company(company)

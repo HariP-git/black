@@ -40,8 +40,8 @@ class GatePass(Document):
 				)
 
 
-@frappe.whitelist()
-def get_po_items(purchase_order):
+@frappe.whitelist(methods=["GET", "POST"])
+def get_po_items(purchase_order: str):
 	purchase_order_doc = frappe.get_doc("Purchase Order", purchase_order)
 	frappe.has_permission(purchase_order_doc, "read", throw=True)
 	if purchase_order_doc.docstatus != 1:
@@ -62,8 +62,8 @@ def get_po_items(purchase_order):
 	return rows
 
 
-@frappe.whitelist()
-def make_purchase_receipt(gate_pass):
+@frappe.whitelist(methods=["POST"])
+def make_purchase_receipt(gate_pass: str):
 	gate_pass_doc = frappe.get_doc("Gate Pass", gate_pass)
 	frappe.has_permission(gate_pass_doc, "write", throw=True)
 	if gate_pass_doc.status != "Entered":
@@ -87,8 +87,8 @@ def make_purchase_receipt(gate_pass):
 	return purchase_receipt
 
 
-@frappe.whitelist()
-def reject_entry(gate_pass, reason):
+@frappe.whitelist(methods=["POST"])
+def reject_entry(gate_pass: str, reason: str):
 	gate_pass_doc = frappe.get_doc("Gate Pass", gate_pass)
 	frappe.has_permission(gate_pass_doc, "write", throw=True)
 	if gate_pass_doc.status != "Entered":
@@ -103,8 +103,8 @@ def reject_entry(gate_pass, reason):
 	return {"status": "Rejected"}
 
 
-@frappe.whitelist()
-def mark_exit(gate_pass):
+@frappe.whitelist(methods=["POST"])
+def mark_exit(gate_pass: str):
 	gate_pass_doc = frappe.get_doc("Gate Pass", gate_pass)
 	frappe.has_permission(gate_pass_doc, "write", throw=True)
 	if gate_pass_doc.status == "Entered":

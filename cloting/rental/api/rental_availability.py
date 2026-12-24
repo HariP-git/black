@@ -203,9 +203,16 @@ def find_available_bundles(
 	}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET", "POST"])
 def check_rental_bundle_availability(
-	bundle, size, colour, start_date, end_date, qty=1, company=None, include_optional=False
+	bundle: str,
+	size: str | None,
+	colour: str | None,
+	start_date: str,
+	end_date: str,
+	qty: int | str = 1,
+	company: str | None = None,
+	include_optional: bool | int | str = False,
 ):
 	frappe.has_permission("Rental Costume Unit", "read", throw=True)
 	return find_available_bundles(
@@ -257,14 +264,30 @@ def _suggest_alternatives(costume, size, colour, start_date, end_date, qty, comp
 	return suggestions[:8]
 
 
-@frappe.whitelist()
-def check_rental_availability(costume, size, colour, start_date, end_date, qty=1, company=None):
+@frappe.whitelist(methods=["GET", "POST"])
+def check_rental_availability(
+	costume: str,
+	size: str | None,
+	colour: str | None,
+	start_date: str,
+	end_date: str,
+	qty: int | str = 1,
+	company: str | None = None,
+):
 	frappe.has_permission("Rental Costume Unit", "read", throw=True)
 	return find_available_units(costume, size, colour, start_date, end_date, qty=qty, company=company)
 
 
-@frappe.whitelist()
-def get_available_costume_units(costume, size, colour, start_date, end_date, qty=1, company=None):
+@frappe.whitelist(methods=["GET", "POST"])
+def get_available_costume_units(
+	costume: str,
+	size: str | None,
+	colour: str | None,
+	start_date: str,
+	end_date: str,
+	qty: int | str = 1,
+	company: str | None = None,
+):
 	frappe.has_permission("Rental Costume Unit", "read", throw=True)
 	return find_available_units(costume, size, colour, start_date, end_date, qty=qty, company=company)
 
@@ -285,8 +308,12 @@ def unit_is_free(unit_id, start_date, end_date, ignore_allocation=None, for_upda
 	return not blocked.get(unit_id)
 
 
-@frappe.whitelist()
-def allocate_rental_units(booking, unit_ids=None, allocation_status="Confirmed"):
+@frappe.whitelist(methods=["POST"])
+def allocate_rental_units(
+	booking: str,
+	unit_ids: str | list | None = None,
+	allocation_status: str = "Confirmed",
+):
 	"""Lock specific physical units to a booking inside one request transaction."""
 	frappe.has_permission("Rental Unit Allocation", "create", throw=True)
 	if allocation_status not in ("Hold", "Confirmed"):

@@ -12,8 +12,17 @@ from cloting.rental.api.rental_availability import (
 from cloting.rental.utils import default_company, get_settings, money
 
 
-@frappe.whitelist()
-def create_rental_booking(customer, pickup_date, return_date, items, company=None, branch=None, enquiry=None, idempotency_key=None):
+@frappe.whitelist(methods=["POST"])
+def create_rental_booking(
+	customer: str,
+	pickup_date: str,
+	return_date: str,
+	items: str | list,
+	company: str | None = None,
+	branch: str | None = None,
+	enquiry: str | None = None,
+	idempotency_key: str | None = None,
+):
 	frappe.has_permission("Rental Booking", "create", throw=True)
 	if idempotency_key:
 		existing = frappe.db.get_value("Rental Booking", {"idempotency_key": idempotency_key}, "name")
@@ -38,8 +47,8 @@ def create_rental_booking(customer, pickup_date, return_date, items, company=Non
 	return doc.as_dict()
 
 
-@frappe.whitelist()
-def check_booking_availability(booking):
+@frappe.whitelist(methods=["POST"])
+def check_booking_availability(booking: str):
 	doc = frappe.get_doc("Rental Booking", booking)
 	frappe.has_permission(doc, "write", throw=True)
 	results = []
@@ -63,8 +72,8 @@ def check_booking_availability(booking):
 	return {"ok": True, "lines": results}
 
 
-@frappe.whitelist()
-def place_temporary_hold(booking):
+@frappe.whitelist(methods=["POST"])
+def place_temporary_hold(booking: str):
 	doc = frappe.get_doc("Rental Booking", booking)
 	frappe.has_permission(doc, "write", throw=True)
 	if doc.booking_status not in ("Draft", "Availability Checked", "Awaiting Payment"):
@@ -90,8 +99,12 @@ def place_temporary_hold(booking):
 	return {"hold_expires_on": str(doc.hold_expires_on)}
 
 
-@frappe.whitelist()
-def record_booking_payment(booking, rental_amount_paid=None, deposit_amount_paid=None):
+@frappe.whitelist(methods=["POST"])
+def record_booking_payment(
+	booking: str,
+	rental_amount_paid: float | int | str | None = None,
+	deposit_amount_paid: float | int | str | None = None,
+):
 	"""Record cumulative collected amounts and post any new amount when accounting is enabled."""
 	doc = frappe.get_doc("Rental Booking", booking)
 	frappe.has_permission(doc, "write", throw=True)
@@ -144,8 +157,8 @@ def _refresh_payment_status(doc):
 		confirm_booking(doc.name, already_loaded=doc)
 
 
-@frappe.whitelist()
-def confirm_booking(booking, already_loaded=None):
+@frappe.whitelist(methods=["POST"])
+def confirm_booking(booking: str, already_loaded: object | None = None):
 	doc = already_loaded or frappe.get_doc("Rental Booking", booking)
 	frappe.has_permission(doc, "write", throw=True)
 	settings = get_settings()
@@ -188,8 +201,8 @@ def confirm_booking(booking, already_loaded=None):
 	return doc.name
 
 
-@frappe.whitelist()
-def cancel_booking(booking, reason=None):
+@frappe.whitelist(methods=["POST"])
+def cancel_booking(booking: str, reason: str | None = None):
 	doc = frappe.get_doc("Rental Booking", booking)
 	frappe.has_permission(doc, "cancel", throw=True)
 	if doc.booking_status in ("Partially Handed Over", "Rented Out", "Partially Returned", "Return Inspection"):

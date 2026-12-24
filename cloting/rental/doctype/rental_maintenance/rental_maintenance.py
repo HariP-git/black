@@ -18,8 +18,8 @@ class RentalMaintenance(Document):
 		release_costume_after_cleaning(self.rental_costume_unit, self.job_type)
 
 
-@frappe.whitelist()
-def release_costume_after_cleaning(unit, job_type=None):
+@frappe.whitelist(methods=["POST"])
+def release_costume_after_cleaning(unit: str, job_type: str | None = None):
 	frappe.has_permission("Rental Costume Unit", "write", throw=True)
 	status = frappe.db.get_value("Rental Costume Unit", unit, "operational_status")
 	if status in ("Lost", "Retired"):

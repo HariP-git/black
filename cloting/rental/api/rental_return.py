@@ -171,8 +171,8 @@ def _update_booking_after_return(booking):
 		booking.db_set("booking_status", "Return Inspection")
 
 
-@frappe.whitelist()
-def process_rental_return(rental_return):
+@frappe.whitelist(methods=["POST"])
+def process_rental_return(rental_return: str):
 	doc = frappe.get_doc("Rental Return", rental_return)
 	frappe.has_permission(doc, "submit", throw=True)
 	if doc.docstatus == 0:
@@ -180,8 +180,8 @@ def process_rental_return(rental_return):
 	return doc.name
 
 
-@frappe.whitelist()
-def calculate_late_fee(booking, actual_return_date=None):
+@frappe.whitelist(methods=["GET", "POST"])
+def calculate_late_fee(booking: str, actual_return_date: str | None = None):
 	from frappe.utils import date_diff, getdate
 
 	from cloting.rental.utils import get_settings, money

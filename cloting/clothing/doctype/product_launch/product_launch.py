@@ -145,8 +145,9 @@ class ProductLaunch(Document):
 				frappe.db.set_value("Item", item_code, "disabled", 1, update_modified=False)
 
 
-@frappe.whitelist()
-def get_stock_for_item(item, company=None):
+@frappe.whitelist(methods=["GET", "POST"])
+def get_stock_for_item(item: str, company: str | None = None):
+	frappe.has_permission("Item", "read", throw=True)
 	company = company or _get_launch_company()
 	return {
 		"item": item,
@@ -155,8 +156,8 @@ def get_stock_for_item(item, company=None):
 	}
 
 
-@frappe.whitelist()
-def get_stock_snapshot(name):
+@frappe.whitelist(methods=["GET", "POST"])
+def get_stock_snapshot(name: str):
 	doc = frappe.get_doc("Product Launch", name)
 	frappe.has_permission(doc, "read", throw=True)
 	company = doc._get_company()
@@ -167,8 +168,8 @@ def get_stock_snapshot(name):
 	}
 
 
-@frappe.whitelist()
-def go_live(name):
+@frappe.whitelist(methods=["POST"])
+def go_live(name: str):
 	doc = frappe.get_doc("Product Launch", name)
 	_validate_go_live_permission(doc)
 	if doc.status not in {"Planned", "Ready"}:
@@ -217,7 +218,6 @@ def go_live(name):
 	doc.flags.from_go_live = True
 	doc.status = "Live"
 	doc.save(ignore_permissions=True)
-	frappe.db.commit()
 	return {"name": doc.name, "status": doc.status, "price_lists": price_lists}
 
 

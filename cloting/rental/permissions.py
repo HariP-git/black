@@ -12,11 +12,11 @@ def has_app_permission():
 def settlement_has_permission(doc, ptype=None, user=None, debug=False):
 	user = user or frappe.session.user
 	if ptype != "submit":
-		return None
+		return True
 	if getattr(doc, "requires_manager_approval", 0):
 		roles = set(frappe.get_roles(user))
 		if not roles.intersection(APPROVER_ROLES):
 			return False
 		if user == frappe.db.get_value("Rental Booking", doc.rental_booking, "owner") and "Rental Admin" not in roles and "System Manager" not in roles:
 			return False
-	return None
+	return True

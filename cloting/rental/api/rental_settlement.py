@@ -60,8 +60,8 @@ def calculate_settlement_values(booking_name):
 	}
 
 
-@frappe.whitelist()
-def calculate_rental_settlement(booking):
+@frappe.whitelist(methods=["GET", "POST"])
+def calculate_rental_settlement(booking: str):
 	doc = frappe.get_doc("Rental Booking", booking)
 	frappe.has_permission(doc, "read", throw=True)
 	return calculate_settlement_values(booking)
@@ -182,8 +182,8 @@ def on_settlement_submit(doc):
 	frappe.db.set_value("Rental Booking", doc.rental_booking, "booking_status", "Closed")
 
 
-@frappe.whitelist()
-def approve_settlement(settlement):
+@frappe.whitelist(methods=["POST"])
+def approve_settlement(settlement: str):
 	if not user_has_any_role(APPROVER_ROLES):
 		frappe.throw(_("You cannot call the deduction-approval API."), frappe.PermissionError)
 	doc = frappe.get_doc("Rental Settlement", settlement)
@@ -196,8 +196,8 @@ def approve_settlement(settlement):
 	return doc.name
 
 
-@frappe.whitelist()
-def process_deposit_refund(settlement):
+@frappe.whitelist(methods=["POST"])
+def process_deposit_refund(settlement: str):
 	if not user_has_any_role(FINANCIAL_ROLES):
 		frappe.throw(_("Only Accounts or a Rental Manager can process a deposit refund."), frappe.PermissionError)
 	doc = frappe.get_doc("Rental Settlement", settlement)
