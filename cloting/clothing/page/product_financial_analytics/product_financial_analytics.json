@@ -4,7 +4,7 @@
  "page_name": "product-financial-analytics",
  "module": "Clothing",
  "standard": "Yes",
- "title": "Product & Financial Analytics",
+ "title": "Rental Financial Analytics",
  "icon": "chart-line",
  "roles": [
   {"role": "System Manager"},

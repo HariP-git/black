@@ -1,7 +1,7 @@
 frappe.pages["product-financial-analytics"].on_page_load = function (wrapper) {
 	const page = frappe.ui.make_app_page({
 		parent: wrapper,
-		title: __("Product & Financial Analytics"),
+		title: __("Rental Financial Analytics"),
 		single_column: true,
 	});
 
@@ -42,6 +42,13 @@ class ProductFinancialAnalytics {
 			default: frappe.defaults.get_user_default("Company"),
 			change: () => this.refresh(),
 		});
+		this.branch = this.page.add_field({
+			fieldname: "branch",
+			label: __("Branch"),
+			fieldtype: "Link",
+			options: "Branch",
+			change: () => this.refresh(),
+		});
 		this.warehouse = this.page.add_field({
 			fieldname: "warehouse",
 			label: __("Warehouse"),
@@ -50,33 +57,18 @@ class ProductFinancialAnalytics {
 			get_query: () => ({ filters: { company: this.company.get_value(), disabled: 0 } }),
 			change: () => this.refresh(),
 		});
-		this.item_group = this.page.add_field({
-			fieldname: "item_group",
-			label: __("Item Group"),
-			fieldtype: "Link",
-			options: "Item Group",
+		this.category = this.page.add_field({
+			fieldname: "category",
+			label: __("Costume Category"),
+			fieldtype: "Data",
 			change: () => this.refresh(),
 		});
-		this.item_code = this.page.add_field({
-			fieldname: "item_code",
-			label: __("Product"),
+		this.rental_costume = this.page.add_field({
+			fieldname: "rental_costume",
+			label: __("Rental Costume"),
 			fieldtype: "Link",
-			options: "Item",
-			change: () => this.refresh(),
-		});
-		this.transaction_type = this.page.add_field({
-			fieldname: "transaction_type",
-			label: __("Transaction Type"),
-			fieldtype: "Select",
-			options: ["All", "Retail", "Rental"],
-			default: "All",
-			change: () => this.refresh(),
-		});
-		this.supplier = this.page.add_field({
-			fieldname: "supplier",
-			label: __("Supplier"),
-			fieldtype: "Link",
-			options: "Supplier",
+			options: "Rental Costume",
+			get_query: () => ({ filters: { company: this.company.get_value() } }),
 			change: () => this.refresh(),
 		});
 		this.customer = this.page.add_field({
@@ -87,7 +79,7 @@ class ProductFinancialAnalytics {
 			change: () => this.refresh(),
 		});
 		this.page.set_primary_action(__("Refresh"), () => this.refresh(), "refresh-cw");
-		this.page.add_inner_button(__("Export Products"), () => this.export_products());
+		this.page.add_inner_button(__("Export Costumes"), () => this.export_costumes());
 		this.page.add_inner_button(__("Print"), () => window.print());
 	}
 
@@ -115,10 +107,13 @@ class ProductFinancialAnalytics {
 			</style>
 			<div class="pfa-page">
 				<div class="pfa-header">
-					<div><h1>${__("Product & Financial Analytics")}</h1><p>${__("Traceable product, inventory, sales, rental, and accounting performance")}</p></div>
+					<div>
+						<h1>${__("Rental Financial Analytics")}</h1>
+						<p>${__("Rental bookings, costume performance, security deposits, settlements, and unit utilization")}</p>
+					</div>
 					<div class="pfa-muted" data-updated></div>
 				</div>
-				<div data-loading class="pfa-note">${__("Loading analytics...")}</div>
+				<div data-loading class="pfa-note">${__("Loading rental analytics...")}</div>
 				<div data-content></div>
 			</div>
 		`);
@@ -129,11 +124,10 @@ class ProductFinancialAnalytics {
 			from_date: this.from_date.get_value(),
 			to_date: this.to_date.get_value(),
 			company: this.company.get_value(),
+			branch: this.branch.get_value(),
 			warehouse: this.warehouse.get_value(),
-			item_group: this.item_group.get_value(),
-			item_code: this.item_code.get_value(),
-			transaction_type: this.transaction_type.get_value(),
-			supplier: this.supplier.get_value(),
+			category: this.category.get_value(),
+			rental_costume: this.rental_costume.get_value(),
 			customer: this.customer.get_value(),
 		};
 		$(this.wrapper).find("[data-loading]").show();
@@ -144,7 +138,7 @@ class ProductFinancialAnalytics {
 			this.data = response.message;
 			this.render();
 		}).catch(() => {
-			frappe.msgprint(__("Unable to load Product & Financial Analytics."));
+			frappe.msgprint(__("Unable to load Rental Financial Analytics."));
 		}).finally(() => $(this.wrapper).find("[data-loading]").hide());
 	}
 
@@ -153,74 +147,67 @@ class ProductFinancialAnalytics {
 		$(this.wrapper).find("[data-updated]").text(__("Updated {0}", [d.updated_at]));
 		$(this.wrapper).find("[data-content]").html(`
 			<section class="pfa-grid">${[
-				["Total Sales Revenue", d.kpis.total_sales_revenue],
-				["Net Sales", d.kpis.net_sales],
-				["Gross Profit", d.kpis.gross_profit],
-				["Net Profit", d.kpis.net_profit],
-				["Total Expenses", d.kpis.total_expenses],
-				["COGS", d.kpis.total_cogs],
-				["Current Stock Value", d.kpis.current_stock_value],
-				["Receivables", d.kpis.outstanding_receivables],
-				["Payables", d.kpis.outstanding_payables],
-				["Customer Advances", d.kpis.customer_advances],
-				["Supplier Advances", d.kpis.supplier_advances],
-				["Rental Revenue", d.kpis.rental_revenue],
-				["Discounts", d.kpis.total_discounts],
-			].map(([label, value]) => this.card(label, format_currency(value, d.currency))).join("")}</section>
+				[__("Gross Rental Revenue"), format_currency(d.kpis.gross_rental_revenue, d.currency)],
+				[__("Rental Discounts"), format_currency(d.kpis.rental_discounts, d.currency)],
+				[__("Net Rental Revenue"), format_currency(d.kpis.net_rental_revenue, d.currency)],
+				[__("Late Fees & Recoveries"), format_currency(d.kpis.total_recoveries, d.currency)],
+				[__("Total Rental Income"), format_currency(d.kpis.total_rental_income, d.currency)],
+				[__("Deposits Received"), format_currency(d.kpis.deposit_received, d.currency)],
+				[__("Deposits Refunded"), format_currency(d.kpis.deposit_refunded, d.currency)],
+				[__("Receivable Shortfall"), format_currency(d.kpis.receivable_shortfall, d.currency)],
+				[__("Active Bookings"), Number(d.kpis.booking_count || 0).toLocaleString()],
+				[__("Overdue Bookings"), Number(d.kpis.overdue_count || 0).toLocaleString()],
+				[__("Utilization Days"), Number(d.kpis.utilization_days || 0).toLocaleString()],
+				[__("Available Units"), Number(d.kpis.available_units || 0).toLocaleString()],
+				[__("Rented / Reserved Units"), Number(d.kpis.rented_out_units || 0).toLocaleString()],
+				[__("Fleet Asset Value"), format_currency(d.kpis.fleet_value, d.currency)],
+			].map(([label, value]) => this.card(label, value)).join("")}</section>
 
 			<section class="pfa-section">
-				<h2>${__("Profit & Loss Analysis")}</h2>
+				<h2>${__("Rental Revenue & Settlement Breakdown")}</h2>
 				<div class="pfa-grid">${[
-					["Gross Sales", d.pnl.gross_sales],
-					["Sales Returns", d.pnl.sales_returns],
-					["Sales Discounts", d.pnl.discounts],
-					["Net Sales", d.pnl.net_sales],
-					["COGS", d.pnl.cogs],
-					["Gross Profit", d.pnl.gross_profit],
-					["Operating Expenses", d.pnl.operating_expenses],
-					["Net Profit / Loss", d.pnl.net_profit],
-				].map(([label, value]) => this.card(label, format_currency(value, d.currency))).join("")}</div>
+					[__("Gross Rental Amount"), format_currency(d.summary.gross_rental_revenue, d.currency)],
+					[__("Tax Collected"), format_currency(d.summary.tax_amount, d.currency)],
+					[__("Advance Received"), format_currency(d.summary.advance_received, d.currency)],
+					[__("Deposits Expected"), format_currency(d.summary.deposit_expected, d.currency)],
+					[__("Settlements Posted"), Number(d.summary.settlement_count || 0).toLocaleString()],
+					[__("Late Fees"), format_currency(d.summary.late_fee, d.currency)],
+					[__("Damage Deductions"), format_currency(d.summary.damage_deduction, d.currency)],
+					[__("Missing Accessories"), format_currency(d.summary.missing_accessories_deduction, d.currency)],
+					[__("Replacement Recovery"), format_currency(d.summary.replacement_recovery, d.currency)],
+					[__("Open Maintenance Jobs"), Number(d.maintenance.open_jobs || 0).toLocaleString()],
+					[__("Completed Maintenance"), Number(d.maintenance.completed_jobs || 0).toLocaleString()],
+					[__("Units in Maintenance"), Number(d.unit_summary.maintenance_units || 0).toLocaleString()],
+				].map(([label, value]) => this.card(label, value)).join("")}</div>
 			</section>
 
 			<section class="pfa-section pfa-two">
-				<div class="pfa-panel"><h2>${__("Monthly Revenue vs Expenses")}</h2><div class="pfa-chart" data-chart="income-expense"></div></div>
-				<div class="pfa-panel"><h2>${__("Top Products by Profit")}</h2><div class="pfa-chart" data-chart="top-profit"></div></div>
-				<div class="pfa-panel"><h2>${__("Top Products by Revenue")}</h2><div class="pfa-chart" data-chart="top-revenue"></div></div>
-				<div class="pfa-panel"><h2>${__("Warehouse Stock Value")}</h2><div class="pfa-chart" data-chart="warehouse-stock"></div></div>
+				<div class="pfa-panel"><h2>${__("Monthly Rental Revenue & Recoveries")}</h2><div class="pfa-chart" data-chart="monthly-revenue"></div></div>
+				<div class="pfa-panel"><h2>${__("Top Costumes by Rental Revenue")}</h2><div class="pfa-chart" data-chart="top-revenue"></div></div>
+				<div class="pfa-panel"><h2>${__("Top Costumes by Qty Rented")}</h2><div class="pfa-chart" data-chart="top-rented"></div></div>
+				<div class="pfa-panel"><h2>${__("Costume Unit Status Breakdown")}</h2><div class="pfa-chart" data-chart="unit-status"></div></div>
 			</section>
 
 			<section class="pfa-section pfa-panel">
-				<h2>${__("Product Performance")}</h2>
-				<div class="pfa-table-wrap">${this.product_table(d.products, d.currency)}</div>
+				<h2>${__("Costume Rental Performance")}</h2>
+				<div class="pfa-table-wrap">${this.costume_table(d.costumes, d.currency)}</div>
 			</section>
 
 			<section class="pfa-section pfa-panel">
-				<h2>${__("Products with No Sales in Period")}</h2>
-				<div class="pfa-table-wrap">${this.no_sales_table(d.no_sales_products)}</div>
+				<h2>${__("Idle Costumes (No Bookings in Period)")}</h2>
+				<div class="pfa-table-wrap">${this.idle_costumes_table(d.idle_costumes, d.currency)}</div>
 			</section>
 
 			<section class="pfa-section pfa-two">
-				<div class="pfa-panel"><h2>${__("Purchase & Supplier Analysis")}</h2><div class="pfa-table-wrap">${this.simple_table(d.purchases.supplier_values, ["label", "value"], d.currency)}</div></div>
-				<div class="pfa-panel"><h2>${__("Sales by Category")}</h2><div class="pfa-table-wrap">${this.simple_table(d.sales.category_values, ["label", "value"], d.currency)}</div></div>
+				<div class="pfa-panel"><h2>${__("Top Rental Customers")}</h2><div class="pfa-table-wrap">${this.simple_table(d.customers, ["label", "value"], d.currency)}</div></div>
+				<div class="pfa-panel"><h2>${__("Rental Revenue by Category")}</h2><div class="pfa-table-wrap">${this.simple_table(d.categories, ["label", "value"], d.currency)}</div></div>
 			</section>
 
-			<section class="pfa-section pfa-panel">
-				<h2>${__("Rental Business Analysis")}</h2>
-				<div class="pfa-grid">${[
-					["Rental Revenue", d.rental.revenue],
-					["Booking Count", d.rental.booking_count, true],
-					["Utilization Days", d.rental.utilization_days, true],
-					["Late Return Charges", d.rental.late_fee],
-					["Damage Recovery", d.rental.damage_recovery],
-				].map(([label, value, number]) => this.card(label, number ? Number(value || 0).toLocaleString() : format_currency(value, d.currency))).join("")}</div>
-				<div class="pfa-note">${esc(d.rental.profitability_note)}</div>
-			</section>
-
-			<section class="pfa-section pfa-panel"><h2>${__("Data Definitions & Limitations")}</h2><ul>${d.limitations.map((text) => `<li>${esc(text)}</li>`).join("")}</ul></section>
+			<section class="pfa-section pfa-panel"><h2>${__("Rental Data Definitions")}</h2><ul>${d.limitations.map((text) => `<li>${esc(text)}</li>`).join("")}</ul></section>
 		`);
-		$(this.wrapper).find("[data-product-detail]").on("click", (event) => {
+		$(this.wrapper).find("[data-costume-detail]").on("click", (event) => {
 			event.preventDefault();
-			this.show_product_detail($(event.currentTarget).data("item-code"));
+			this.show_costume_detail($(event.currentTarget).data("costume"));
 		});
 		this.render_charts();
 	}
@@ -229,84 +216,167 @@ class ProductFinancialAnalytics {
 		return `<div class="pfa-card"><span>${esc(label)}</span><b>${value}</b></div>`;
 	}
 
-	product_table(rows, currency) {
-		if (!rows.length) return `<div class="pfa-muted">${__("No product transactions found for the selected filters.")}</div>`;
-		const headers = ["Product", "Group", "Qty Sold", "Net Sales", "COGS", "Gross Profit", "Margin", "Stock Qty", "Stock Value"];
+	costume_table(rows, currency) {
+		if (!rows.length) return `<div class="pfa-muted">${__("No rental bookings found for the selected filters.")}</div>`;
+		const headers = [
+			__("Costume"),
+			__("Category"),
+			__("Bookings"),
+			__("Qty Rented"),
+			__("Rental Revenue"),
+			__("Avg Rate"),
+			__("Deposits"),
+			__("Total Units"),
+			__("Available"),
+			__("Fleet Value"),
+		];
 		return `<table class="pfa-table"><thead><tr>${headers.map((header) => `<th>${header}</th>`).join("")}</tr></thead><tbody>${rows.map((row) => `
 			<tr>
-				<td><a href="#" data-product-detail data-item-code="${esc(row.item_code)}">${esc(row.item_code)}</a><br><span class="pfa-muted">${esc(row.item_name || "")}</span></td>
-				<td>${esc(row.item_group || "")}</td><td>${Number(row.qty_sold || 0).toLocaleString()}</td>
-				<td>${format_currency(row.net_sales, currency)}</td><td>${format_currency(row.cogs, currency)}</td>
-				<td>${format_currency(row.gross_profit, currency)}</td><td>${Number(row.profit_margin || 0).toFixed(1)}%</td>
-				<td>${Number(row.stock_qty || 0).toLocaleString()}</td><td>${format_currency(row.stock_value, currency)}</td>
+				<td><a href="#" data-costume-detail data-costume="${esc(row.rental_costume)}">${esc(row.costume_code || row.rental_costume)}</a><br><span class="pfa-muted">${esc(row.costume_name || "")}</span></td>
+				<td>${esc(row.category || "")}</td>
+				<td>${Number(row.bookings_count || 0).toLocaleString()}</td>
+				<td>${Number(row.qty_rented || 0).toLocaleString()}</td>
+				<td>${format_currency(row.rental_revenue, currency)}</td>
+				<td>${format_currency(row.avg_rental_rate, currency)}</td>
+				<td>${format_currency(row.deposit_amount, currency)}</td>
+				<td>${Number(row.total_units || 0).toLocaleString()}</td>
+				<td>${Number(row.available_units || 0).toLocaleString()}</td>
+				<td>${format_currency(row.fleet_value, currency)}</td>
 			</tr>`).join("")}</tbody></table>`;
 	}
 
-	no_sales_table(rows) {
-			if (!rows.length) return `<div class="pfa-muted">${__("No stock products without sales were found for the selected filters.")}</div>`;
-			return `<table class="pfa-table"><thead><tr><th>${__("Item")}</th><th>${__("Item Group")}</th><th>${__("Brand")}</th></tr></thead><tbody>${rows.map((row) => `
-				<tr><td><a href="#" data-product-detail data-item-code="${esc(row.item_code)}">${esc(row.item_code)}</a><br><span class="pfa-muted">${esc(row.item_name || "")}</span></td>
-				<td>${esc(row.item_group || "")}</td><td>${esc(row.brand || "")}</td></tr>`).join("")}</tbody></table>`;
+	idle_costumes_table(rows, currency) {
+		if (!rows.length) return `<div class="pfa-muted">${__("All active costumes had bookings in the selected period.")}</div>`;
+		return `<table class="pfa-table"><thead><tr><th>${__("Costume")}</th><th>${__("Category")}</th><th>${__("Default Rate")}</th></tr></thead><tbody>${rows.map((row) => `
+			<tr>
+				<td><a href="#" data-costume-detail data-costume="${esc(row.rental_costume)}">${esc(row.costume_code || row.rental_costume)}</a><br><span class="pfa-muted">${esc(row.costume_name || "")}</span></td>
+				<td>${esc(row.category || "")}</td>
+				<td>${format_currency(row.default_rental_rate, currency)}</td>
+			</tr>`).join("")}</tbody></table>`;
 	}
 
-	export_products() {
-			const rows = this.data && this.data.products;
-			if (!rows || !rows.length) {
-				frappe.msgprint(__("There are no product rows to export."));
-				return;
-			}
-			const headers = ["Item Code", "Item Name", "Item Group", "Qty Sold", "Net Sales", "COGS", "Gross Profit", "Margin %", "Stock Qty", "Stock Value"];
-			const values = rows.map((row) => [
-				row.item_code, row.item_name, row.item_group, row.qty_sold, row.net_sales,
-				row.cogs, row.gross_profit, row.profit_margin, row.stock_qty, row.stock_value,
-			]);
-			const csv = [headers, ...values].map((line) => line.map((value) => `"${String(value == null ? "" : value).replace(/"/g, '""')}"`).join(",")).join("\n");
-			const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-			const link = document.createElement("a");
-			link.href = URL.createObjectURL(blob);
-			link.download = "product-performance.csv";
-			link.click();
-			URL.revokeObjectURL(link.href);
+	export_costumes() {
+		const rows = this.data && this.data.costumes;
+		if (!rows || !rows.length) {
+			frappe.msgprint(__("There are no costume rows to export."));
+			return;
+		}
+		const headers = [
+			"Rental Costume",
+			"Costume Code",
+			"Costume Name",
+			"Category",
+			"Bookings",
+			"Qty Rented",
+			"Rental Revenue",
+			"Avg Rate",
+			"Deposits",
+			"Total Units",
+			"Available Units",
+			"Fleet Value",
+		];
+		const values = rows.map((row) => [
+			row.rental_costume,
+			row.costume_code,
+			row.costume_name,
+			row.category,
+			row.bookings_count,
+			row.qty_rented,
+			row.rental_revenue,
+			row.avg_rental_rate,
+			row.deposit_amount,
+			row.total_units,
+			row.available_units,
+			row.fleet_value,
+		]);
+		const csv = [headers, ...values]
+			.map((line) => line.map((value) => `"${String(value == null ? "" : value).replace(/"/g, '""')}"`).join(","))
+			.join("\n");
+		const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+		const link = document.createElement("a");
+		link.href = URL.createObjectURL(blob);
+		link.download = "rental-costume-performance.csv";
+		link.click();
+		URL.revokeObjectURL(link.href);
 	}
 
-	show_product_detail(item_code) {
-			const dialog = new frappe.ui.Dialog({
-				title: __("Product Analysis: {0}", [item_code]),
-				size: "extra-large",
-				fields: [{ fieldname: "body", fieldtype: "HTML" }],
-			});
-			dialog.fields_dict.body.$wrapper.html(__("Loading product analysis..."));
-			dialog.show();
-			frappe.call({
-				method: "cloting.clothing.page.product_financial_analytics.product_financial_analytics.get_product_detail",
-				args: {
-					item_code,
-					from_date: this.from_date.get_value(),
-					to_date: this.to_date.get_value(),
-					company: this.company.get_value(),
-				},
-			}).then((response) => {
-				const d = response.message;
-				dialog.fields_dict.body.$wrapper.html(`
-					<div class="pfa-grid">
-						${this.card(__("Item"), esc(d.item.item_code))}
-						${this.card(__("Name"), esc(d.item.item_name))}
-						${this.card(__("Item Group"), esc(d.item.item_group))}
-						${this.card(__("Standard Rate"), format_currency(d.item.standard_rate, this.data.currency))}
-					</div>
-					<h4>${__("Stock by Warehouse")}</h4>${this.simple_table(d.stock.map((row) => ({ label: row.warehouse, value: row.stock_value })), ["label", "value"], this.data.currency)}
-					<h4>${__("Sales History")}</h4>${this.history_table(d.sales, "name", "posting_date", "customer", "base_net_amount", this.data.currency)}
-					<h4>${__("Purchase History")}</h4>${this.history_table(d.purchases, "name", "posting_date", "supplier", "base_net_amount", this.data.currency)}
-				`);
-			}).catch(() => {
-				dialog.fields_dict.body.$wrapper.html(`<div class="pfa-note">${__("Unable to load product analysis.")}</div>`);
-			});
+	show_costume_detail(rental_costume) {
+		const dialog = new frappe.ui.Dialog({
+			title: __("Rental Costume Analysis: {0}", [rental_costume]),
+			size: "extra-large",
+			fields: [{ fieldname: "body", fieldtype: "HTML" }],
+		});
+		dialog.fields_dict.body.$wrapper.html(__("Loading costume analysis..."));
+		dialog.show();
+		frappe.call({
+			method: "cloting.clothing.page.product_financial_analytics.product_financial_analytics.get_product_detail",
+			args: {
+				item_code: rental_costume,
+				from_date: this.from_date.get_value(),
+				to_date: this.to_date.get_value(),
+				company: this.company.get_value(),
+			},
+		}).then((response) => {
+			const d = response.message;
+			const c = d.costume;
+			dialog.fields_dict.body.$wrapper.html(`
+				<div class="pfa-grid">
+					${this.card(__("Costume Code"), esc(c.costume_code || c.name))}
+					${this.card(__("Name"), esc(c.costume_name))}
+					${this.card(__("Category"), esc(c.category || __("Uncategorized")))}
+					${this.card(__("Default Rental Rate"), format_currency(c.default_rental_rate, this.data.currency))}
+					${this.card(__("Default Deposit"), format_currency(c.default_deposit, this.data.currency))}
+					${this.card(__("Replacement Value"), format_currency(c.replacement_value, this.data.currency))}
+				</div>
+				<h4 style="margin-top:16px;">${__("Costume Units")}</h4>
+				${this.units_table(d.units, this.data.currency)}
+				<h4 style="margin-top:16px;">${__("Rental Booking History")}</h4>
+				${this.bookings_table(d.bookings, this.data.currency)}
+				<h4 style="margin-top:16px;">${__("Maintenance History")}</h4>
+				${this.maintenance_table(d.maintenance)}
+			`);
+		}).catch(() => {
+			dialog.fields_dict.body.$wrapper.html(`<div class="pfa-note">${__("Unable to load costume analysis.")}</div>`);
+		});
 	}
 
-	history_table(rows, document_key, date_key, party_key, amount_key, currency) {
-			if (!rows.length) return `<div class="pfa-muted">${__("No history for the selected period.")}</div>`;
-			return `<table class="pfa-table"><thead><tr><th>${__("Document")}</th><th>${__("Date")}</th><th>${__("Party")}</th><th>${__("Amount")}</th></tr></thead><tbody>${rows.map((row) => `
-				<tr><td>${esc(row[document_key])}</td><td>${esc(row[date_key])}</td><td>${esc(row[party_key])}</td><td>${format_currency(row[amount_key], currency)}</td></tr>`).join("")}</tbody></table>`;
+	units_table(rows, currency) {
+		if (!rows.length) return `<div class="pfa-muted">${__("No units registered for this costume.")}</div>`;
+		return `<table class="pfa-table"><thead><tr><th>${__("Unit")}</th><th>${__("Warehouse")}</th><th>${__("Status")}</th><th>${__("Condition")}</th><th>${__("Purchase Value")}</th><th>${__("Current Booking")}</th></tr></thead><tbody>${rows.map((row) => `
+			<tr>
+				<td>${esc(row.unit_code)}</td>
+				<td>${esc(row.warehouse || "")}</td>
+				<td>${esc(row.operational_status)}</td>
+				<td>${esc(row.condition || "")}</td>
+				<td>${format_currency(row.purchase_value, currency)}</td>
+				<td>${esc(row.current_booking || "")}</td>
+			</tr>`).join("")}</tbody></table>`;
+	}
+
+	bookings_table(rows, currency) {
+		if (!rows.length) return `<div class="pfa-muted">${__("No rental bookings for the selected period.")}</div>`;
+		return `<table class="pfa-table"><thead><tr><th>${__("Booking")}</th><th>${__("Pickup")}</th><th>${__("Return")}</th><th>${__("Customer")}</th><th>${__("Status")}</th><th>${__("Qty")}</th><th>${__("Amount")}</th></tr></thead><tbody>${rows.map((row) => `
+			<tr>
+				<td>${esc(row.name)}</td>
+				<td>${esc(row.pickup_date)}</td>
+				<td>${esc(row.return_date)}</td>
+				<td>${esc(row.customer_name || row.customer)}</td>
+				<td>${esc(row.booking_status)}</td>
+				<td>${Number(row.qty || 0).toLocaleString()}</td>
+				<td>${format_currency(row.amount, currency)}</td>
+			</tr>`).join("")}</tbody></table>`;
+	}
+
+	maintenance_table(rows) {
+		if (!rows.length) return `<div class="pfa-muted">${__("No maintenance records found.")}</div>`;
+		return `<table class="pfa-table"><thead><tr><th>${__("Job")}</th><th>${__("Unit")}</th><th>${__("Type")}</th><th>${__("Status")}</th><th>${__("Remarks")}</th></tr></thead><tbody>${rows.map((row) => `
+			<tr>
+				<td>${esc(row.name)}</td>
+				<td>${esc(row.rental_costume_unit)}</td>
+				<td>${esc(row.job_type)}</td>
+				<td>${esc(row.job_status)}</td>
+				<td>${esc(row.remarks || "")}</td>
+			</tr>`).join("")}</tbody></table>`;
 	}
 
 	simple_table(rows, keys, currency) {
@@ -319,10 +389,26 @@ class ProductFinancialAnalytics {
 		this.charts = [];
 		const charts = this.data.charts;
 		const defs = {
-			"income-expense": { rows: charts.monthly_income_expense, datasets: ["income", "expense"], names: [__("Income"), __("Expenses")] },
-			"top-profit": { rows: charts.top_profit, datasets: ["value"], names: [__("Gross Profit")] },
-			"top-revenue": { rows: charts.top_revenue, datasets: ["value"], names: [__("Net Sales")] },
-			"warehouse-stock": { rows: this.data.inventory.warehouse_values, datasets: ["value"], names: [__("Stock Value")] },
+			"monthly-revenue": {
+				rows: charts.monthly_revenue,
+				datasets: ["rental_revenue", "recoveries"],
+				names: [__("Rental Revenue"), __("Recoveries")],
+			},
+			"top-revenue": {
+				rows: charts.top_revenue,
+				datasets: ["value"],
+				names: [__("Rental Revenue")],
+			},
+			"top-rented": {
+				rows: charts.top_rented,
+				datasets: ["value"],
+				names: [__("Qty Rented")],
+			},
+			"unit-status": {
+				rows: charts.unit_status,
+				datasets: ["value"],
+				names: [__("Units")],
+			},
 		};
 		$(this.wrapper).find("[data-chart]").each((_, node) => {
 			const definition = defs[$(node).data("chart")];
@@ -336,7 +422,7 @@ class ProductFinancialAnalytics {
 			}));
 			this.charts.push(new frappe.Chart(node, {
 				data: { labels: definition.rows.map((row) => row.label), datasets },
-				type: definition.datasets.length > 1 ? "bar" : "bar",
+				type: "bar",
 				height: 240,
 				colors: ["#111827", "#b8a06a"],
 				axisOptions: { xIsSeries: true },
