@@ -1,6 +1,7 @@
 import frappe
 from frappe import _
 from frappe.model.document import Document
+from frappe.utils import getdate
 
 from cloting.rental.api.rental_availability import unit_is_free
 from cloting.rental.utils import assert_date_range
@@ -16,7 +17,7 @@ class RentalUnitAllocation(Document):
 			frappe.throw(_("Allocations cannot be created for booking {0} in status {1}.").format(
 				booking.name, booking.booking_status
 			))
-		if self.start_date != booking.pickup_date or self.end_date != booking.return_date:
+		if getdate(self.start_date) != getdate(booking.pickup_date) or getdate(self.end_date) != getdate(booking.return_date):
 			frappe.throw(_("Allocation dates must match booking {0}.").format(booking.name))
 		if self.company != booking.company:
 			frappe.throw(_("Allocation company must match booking {0}.").format(booking.name))

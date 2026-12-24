@@ -1,9 +1,14 @@
 {
  "app": "cloting",
  "charts": [],
- "content": "[{\"id\":\"rental_onboarding\",\"type\":\"onboarding\",\"data\":{\"onboarding_name\":\"Rental Onboarding\",\"col\":12}}]",
+ "content": "[{\"id\":\"rental_hero\",\"type\":\"custom_block\",\"data\":{\"custom_block_name\":\"Rental Home Hero\",\"col\":12}},{\"id\":\"rental_shortcuts_hdr\",\"type\":\"header\",\"data\":{\"text\":\"<span class=\\\"h4\\\"><b>Quick Shortcuts</b></span>\",\"col\":12}},{\"id\":\"sc_enquiry\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Rental Enquiry\",\"col\":3}},{\"id\":\"sc_booking\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Rental Booking\",\"col\":3}},{\"id\":\"sc_units\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Rental Costume Unit\",\"col\":3}},{\"id\":\"sc_report\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Rental Booking Report\",\"col\":3}}]",
  "creation": "2026-11-17 15:15:00.000000",
- "custom_blocks": [],
+ "custom_blocks": [
+  {
+   "custom_block_name": "Rental Home Hero",
+   "label": "Rental Home Hero"
+  }
+ ],
  "docstatus": 0,
  "doctype": "Workspace",
  "for_user": "",
@@ -121,6 +126,33 @@
  "public": 1,
  "roles": [],
  "sequence_id": 10.0,
- "shortcuts": [],
- "sidebar_items": []
+ "shortcuts": [
+  {
+   "color": "Blue",
+   "label": "Rental Enquiry",
+   "link_to": "Rental Enquiry",
+   "type": "DocType"
+  },
+  {
+   "color": "Green",
+   "label": "Rental Booking",
+   "link_to": "Rental Booking",
+   "type": "DocType"
+  },
+  {
+   "color": "Orange",
+   "label": "Rental Costume Unit",
+   "link_to": "Rental Costume Unit",
+   "type": "DocType"
+  },
+  {
+   "color": "Purple",
+   "label": "Rental Booking Report",
+   "link_to": "Rental Booking Report",
+   "type": "Report"
+  }
+ ],
+ "sidebar_items": [],
+ "title": "Rental",
+ "type": "Workspace"
 }
