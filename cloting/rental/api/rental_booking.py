@@ -71,7 +71,6 @@ def place_temporary_hold(booking):
 		frappe.throw(_("Cannot place a hold on a booking in status {0}.").format(doc.booking_status))
 
 	settings = get_settings()
-	doc.hold_expires_on = add_to_date(now_datetime(), hours=cint(settings.hold_expiry_hours) or 2)
 	if doc.booking_status == "Draft":
 		check_booking_availability(doc.name)
 		doc.reload()
@@ -80,8 +79,12 @@ def place_temporary_hold(booking):
 		{"rental_booking": doc.name, "docstatus": 1, "allocation_status": ["in", ["Hold", "Confirmed"]]},
 	)
 	if not existing:
+		hold_expires_on = add_to_date(now_datetime(), hours=cint(settings.hold_expiry_hours) or 2)
+		doc.hold_expires_on = hold_expires_on
+		doc.save()
 		allocate_units_for_booking(doc, allocation_status="Hold")
 		doc.reload()
+		doc.hold_expires_on = hold_expires_on
 	doc.booking_status = "Awaiting Payment"
 	doc.save()
 	return {"hold_expires_on": str(doc.hold_expires_on)}
@@ -89,15 +92,38 @@ def place_temporary_hold(booking):
 
 @frappe.whitelist()
 def record_booking_payment(booking, rental_amount_paid=None, deposit_amount_paid=None):
-	"""Record collected amounts. Accounting documents are posted separately when enabled."""
+	"""Record cumulative collected amounts and post any new amount when accounting is enabled."""
 	doc = frappe.get_doc("Rental Booking", booking)
 	frappe.has_permission(doc, "write", throw=True)
+	if doc.booking_status in ("Closed", "Cancelled", "Expired", "Rejected"):
+		frappe.throw(_("Payments cannot be recorded for a booking in status {0}.").format(doc.booking_status))
 	if rental_amount_paid is not None:
-		doc.advance_received = money(rental_amount_paid)
+		amount = money(rental_amount_paid)
+		if amount < 0 or amount > money(doc.grand_total):
+			frappe.throw(_("Rental payments must be between 0 and the booking total."))
+		doc.advance_received = amount
 	if deposit_amount_paid is not None:
-		doc.deposit_received = money(deposit_amount_paid)
+		amount = money(deposit_amount_paid)
+		if amount < 0 or amount > money(doc.deposit_amount):
+			frappe.throw(_("Deposit payments must be between 0 and the required deposit."))
+		doc.deposit_received = amount
 	_refresh_payment_status(doc)
-	doc.save()
+	if doc.docstatus == 0:
+		doc.save()
+	else:
+		doc.db_set(
+			{
+				"advance_received": doc.advance_received,
+				"deposit_received": doc.deposit_received,
+				"payment_status": doc.payment_status,
+			}
+		)
+		doc.reload()
+
+	if doc.docstatus == 1 and cint(get_settings().auto_create_accounting_documents):
+		from cloting.rental.api.rental_accounting import post_booking_accounting
+
+		post_booking_accounting(doc.name)
 	return {"payment_status": doc.payment_status, "booking_status": doc.booking_status}
 
 

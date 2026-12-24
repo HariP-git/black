@@ -26,7 +26,11 @@ def validate_return(doc):
 		frappe.throw(_("Booking {0} is not in a returnable status ({1}).").format(booking.name, booking.booking_status))
 
 	handed = _handed_units(booking.name)
+	seen_units = set()
 	for row in doc.items:
+		if row.rental_costume_unit in seen_units:
+			frappe.throw(_("Unit {0} is listed more than once on this return.").format(row.rental_costume_unit))
+		seen_units.add(row.rental_costume_unit)
 		if row.rental_costume_unit not in handed:
 			frappe.throw(_("Unit {0} was not handed over on this booking.").format(row.rental_costume_unit))
 		allocation = frappe.db.get_value(

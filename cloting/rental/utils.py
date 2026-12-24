@@ -14,10 +14,10 @@ def cleaning_buffer_days():
 
 
 def occupancy_end_exclusive(end_date, buffer_days=None):
-	"""First date the unit may be booked again (exclusive of rental end + buffer)."""
+	"""First date the unit may be booked again after its inclusive rental and cleaning days."""
 	if buffer_days is None:
 		buffer_days = cleaning_buffer_days()
-	return add_days(getdate(end_date), cint(buffer_days))
+	return add_days(getdate(end_date), cint(buffer_days) + 1)
 
 
 def assert_date_range(start_date, end_date):

@@ -9,9 +9,13 @@ class RentalCostume(Document):
 			from cloting.rental.utils import default_company
 
 			self.company = default_company(self)
-		if self.item and not frappe.db.exists("Item", self.item):
-			frappe.throw(_("Item {0} does not exist.").format(self.item))
-		if not self.is_bundle:
+		if self.is_bundle:
+			self.item = None
+		else:
+			if not self.item:
+				frappe.throw(_("An Item is required for a non-bundle costume."))
+			if not frappe.db.exists("Item", self.item):
+				frappe.throw(_("Item {0} does not exist.").format(self.item))
 			return
 		if not self.components:
 			frappe.throw(_("A bundle design must contain at least one component."))

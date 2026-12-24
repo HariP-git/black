@@ -12,6 +12,7 @@ def _settings_or_throw():
 	missing = []
 	for field in (
 		"rental_income_account",
+		"rental_payment_account",
 		"deposit_liability_account",
 		"deposit_cash_account",
 	):
@@ -27,6 +28,8 @@ def post_booking_accounting(booking):
 	if not settings:
 		return
 	doc = frappe.get_doc("Rental Booking", booking)
+	if money(doc.grand_total) > 0 and not settings.rental_item:
+		frappe.throw(_("Rental Settings must specify a Rental Charge Item before posting rental accounting."))
 	if not doc.sales_invoice and money(doc.grand_total) > 0 and settings.rental_item:
 		invoice = frappe.new_doc("Sales Invoice")
 		invoice.customer = doc.customer
@@ -48,24 +51,100 @@ def post_booking_accounting(booking):
 		invoice.insert()
 		invoice.submit()
 		doc.db_set("sales_invoice", invoice.name)
+		doc.sales_invoice = invoice.name
 
-	if not doc.deposit_journal_entry and money(doc.deposit_received) > 0:
-		je = _make_je(
-			doc.company,
-			nowdate(),
-			f"Security deposit for {doc.name}",
-			[
-				{"account": settings.deposit_cash_account, "debit_in_account_currency": money(doc.deposit_received)},
-				{
-					"account": settings.deposit_liability_account,
-					"credit_in_account_currency": money(doc.deposit_received),
-					"party_type": "Customer",
-					"party": doc.customer,
-				},
-			],
-			user_remark=f"Rental Booking {doc.name} deposit",
+	if doc.sales_invoice and money(doc.advance_received) > 0:
+		_post_rental_advance_payment(doc, settings)
+
+	if money(doc.deposit_received) > 0:
+		posted_deposit = frappe.db.sql(
+			"""
+			SELECT COALESCE(SUM(jea.debit), 0)
+			FROM `tabJournal Entry` je
+			INNER JOIN `tabJournal Entry Account` jea ON jea.parent = je.name
+			WHERE je.docstatus = 1
+				AND je.user_remark = %s
+				AND jea.account = %s
+			""",
+			(f"Rental Booking {doc.name} deposit", settings.deposit_cash_account),
+		)[0][0]
+		deposit_delta = money(doc.deposit_received - flt(posted_deposit))
+		if deposit_delta < -0.005:
+			frappe.throw(_("Recorded deposit is less than the amount already posted to accounting."))
+		if deposit_delta > 0:
+			je = _make_je(
+				doc.company,
+				nowdate(),
+				f"Security deposit for {doc.name}",
+				[
+					{"account": settings.deposit_cash_account, "debit_in_account_currency": deposit_delta},
+					{
+						"account": settings.deposit_liability_account,
+						"credit_in_account_currency": deposit_delta,
+						"party_type": "Customer",
+						"party": doc.customer,
+					},
+				],
+				user_remark=f"Rental Booking {doc.name} deposit",
+			)
+			doc.db_set("deposit_journal_entry", je)
+
+
+def _post_rental_advance_payment(doc, settings):
+	account = frappe.db.get_value(
+		"Account",
+		settings.rental_payment_account,
+		["company", "account_type", "is_group", "disabled"],
+		as_dict=True,
+	)
+	if (
+		not account
+		or account.company != doc.company
+		or account.account_type not in ("Bank", "Cash")
+		or account.is_group
+		or account.disabled
+	):
+		frappe.throw(
+			_("Rental Payment Account must be an enabled Cash or Bank account for company {0}.").format(
+				doc.company
+			)
 		)
-		doc.db_set("deposit_journal_entry", je)
+
+	already_allocated = frappe.db.sql(
+		"""
+		SELECT COALESCE(SUM(per.allocated_amount), 0)
+		FROM `tabPayment Entry Reference` per
+		INNER JOIN `tabPayment Entry` pe ON pe.name = per.parent
+		WHERE pe.docstatus = 1
+			AND pe.payment_type = 'Receive'
+			AND per.reference_doctype = 'Sales Invoice'
+			AND per.reference_name = %s
+		""",
+		doc.sales_invoice,
+	)[0][0]
+	amount_to_post = money(doc.advance_received - flt(already_allocated))
+	if amount_to_post < -0.005:
+		frappe.throw(_("Recorded advance is less than the amount already posted to accounting."))
+	if amount_to_post <= 0:
+		return
+
+	invoice = frappe.get_doc("Sales Invoice", doc.sales_invoice)
+	if amount_to_post > money(invoice.outstanding_amount) + 0.005:
+		frappe.throw(_("The recorded advance exceeds the outstanding rental invoice amount."))
+
+	from erpnext.accounts.doctype.payment_entry.payment_entry import get_payment_entry
+
+	payment = get_payment_entry(
+		"Sales Invoice",
+		invoice.name,
+		party_amount=amount_to_post,
+		bank_account=settings.rental_payment_account,
+	)
+	payment.mode_of_payment = settings.mode_of_payment
+	payment.reference_no = f"Rental Booking {doc.name}"
+	payment.reference_date = nowdate()
+	payment.insert()
+	payment.submit()
 
 
 def post_settlement_accounting(settlement):

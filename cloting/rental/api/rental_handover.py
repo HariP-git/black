@@ -7,8 +7,7 @@ from cloting.rental.constants import HANDOVER_READY_STATUSES
 def validate_handover(doc):
 	booking = frappe.get_doc("Rental Booking", doc.rental_booking)
 	if booking.docstatus != 1 or booking.booking_status not in HANDOVER_READY_STATUSES + ("Overdue",):
-		if booking.booking_status != "Confirmed" and booking.booking_status not in HANDOVER_READY_STATUSES:
-			frappe.throw(_("Booking {0} is not ready for handover (status {1}).").format(booking.name, booking.booking_status))
+		frappe.throw(_("Booking {0} is not ready for handover (status {1}).").format(booking.name, booking.booking_status))
 
 	settings = frappe.get_single("Rental Settings")
 	required = (booking.grand_total or 0) * (settings.advance_payment_percent or 100) / 100.0

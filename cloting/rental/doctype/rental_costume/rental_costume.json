@@ -116,7 +116,8 @@
    "fieldtype": "Link",
    "label": "Item",
    "options": "Item",
-   "reqd": 1,
+   "depends_on": "eval:!doc.is_bundle",
+   "mandatory_depends_on": "eval:!doc.is_bundle",
    "in_list_view": 1
   },
   {

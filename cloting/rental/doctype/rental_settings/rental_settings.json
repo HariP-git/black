@@ -78,8 +78,7 @@
   },
   {
    "fieldname": "col_defaults",
-   "fieldtype": "Column Break",
-   "label": "Col Defaults"
+   "fieldtype": "Column Break"
   },
   {
    "fieldname": "cost_center",
@@ -132,8 +131,7 @@
   },
   {
    "fieldname": "col_pricing",
-   "fieldtype": "Column Break",
-   "label": "Col Pricing"
+   "fieldtype": "Column Break"
   },
   {
    "fieldname": "advance_payment_percent",
@@ -184,8 +182,13 @@
   },
   {
    "fieldname": "col_accounts",
-   "fieldtype": "Column Break",
-   "label": "Col Accounts"
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "rental_payment_account",
+   "fieldtype": "Link",
+   "label": "Rental Payment Cash/Bank Account",
+   "options": "Account"
   },
   {
    "fieldname": "deposit_cash_account",
@@ -251,6 +254,7 @@
   "late_fee_income_account",
   "damage_recovery_income_account",
   "col_accounts",
+  "rental_payment_account",
   "deposit_cash_account",
   "policy_section",
   "rental_conditions",

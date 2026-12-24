@@ -56,7 +56,11 @@ def perm(role, **kwargs):
 
 
 def field(fieldname, fieldtype, label=None, **kwargs):
-	f = {"fieldname": fieldname, "fieldtype": fieldtype, "label": label or fieldname.replace("_", " ").title()}
+	f = {"fieldname": fieldname, "fieldtype": fieldtype}
+	if label is not None:
+		f["label"] = label
+	elif fieldtype != "Column Break":
+		f["label"] = fieldname.replace("_", " ").title()
 	f.update(kwargs)
 	return f
 
@@ -154,6 +158,7 @@ def main():
 				field("late_fee_income_account", "Link", "Late Fee Income Account", options="Account"),
 				field("damage_recovery_income_account", "Link", "Damage Recovery Income Account", options="Account"),
 				field("col_accounts", "Column Break"),
+				field("rental_payment_account", "Link", "Rental Payment Cash/Bank Account", options="Account"),
 				field("deposit_cash_account", "Link", "Deposit Cash/Bank Account", options="Account"),
 				field("policy_section", "Section Break", "Policies shown on quotation"),
 				field("rental_conditions", "Text Editor", "Rental Conditions"),
@@ -184,11 +189,22 @@ def main():
 			"fields": [
 				field("costume_code", "Data", "Costume Code", reqd=1, unique=1),
 				field("costume_name", "Data", "Costume Name", reqd=1, in_list_view=1, in_standard_filter=1),
-				field("item", "Link", "Item", options="Item", reqd=1, in_list_view=1),
+				field(
+					"item",
+					"Link",
+					"Item",
+					options="Item",
+					depends_on="eval:!doc.is_bundle",
+					mandatory_depends_on="eval:!doc.is_bundle",
+					in_list_view=1,
+				),
 				field("category", "Data", "Category", in_standard_filter=1),
 				field("col1", "Column Break"),
 				*company_branch(),
 				field("is_active", "Check", "Is Active", default="1"),
+				field("is_bundle", "Check", "Bundle Design", default="0", in_list_view=1),
+				field("components_section", "Section Break", "Bundle Components", depends_on="eval:doc.is_bundle"),
+				field("components", "Table", "Components", options="Rental Costume Component", depends_on="eval:doc.is_bundle"),
 				field("pricing_section", "Section Break", "Default Pricing"),
 				field("default_rental_rate", "Currency", "Default Rental Rate", reqd=1),
 				field("default_deposit", "Currency", "Default Deposit"),

@@ -33,34 +33,46 @@ frappe.ui.form.on("Rental Booking", {
 					}).then(() => frm.reload_doc());
 				});
 			}
-			if (["Awaiting Payment", "Availability Checked"].includes(frm.doc.booking_status)) {
-				frm.add_custom_button(__("Record Payment"), () => {
-					frappe.prompt(
-						[
-							{
-								fieldname: "rental_amount_paid",
-								fieldtype: "Currency",
-								label: __("Rental Amount Paid"),
-								default: frm.doc.grand_total,
-							},
-							{
-								fieldname: "deposit_amount_paid",
-								fieldtype: "Currency",
-								label: __("Deposit Collected"),
-								default: frm.doc.deposit_amount,
-							},
-						],
-						(values) => {
-							frappe.call({
-								method: "cloting.rental.api.rental_booking.record_booking_payment",
-								args: { booking: frm.doc.name, ...values },
-								freeze: true,
-							}).then(() => frm.reload_doc());
+		}
+		const canRecordPayment =
+			(frm.doc.docstatus === 0 && ["Awaiting Payment", "Availability Checked"].includes(frm.doc.booking_status)) ||
+			(frm.doc.docstatus === 1 &&
+				[
+					"Confirmed",
+					"Partially Handed Over",
+					"Rented Out",
+					"Partially Returned",
+					"Return Inspection",
+					"Settlement Pending",
+					"Overdue",
+				].includes(frm.doc.booking_status));
+		if (canRecordPayment) {
+			frm.add_custom_button(__("Record Payment"), () => {
+				frappe.prompt(
+					[
+						{
+							fieldname: "rental_amount_paid",
+							fieldtype: "Currency",
+							label: __("Total Rental Amount Received"),
+							default: frm.doc.advance_received || 0,
 						},
-						__("Record Payment")
-					);
-				});
-			}
+						{
+							fieldname: "deposit_amount_paid",
+							fieldtype: "Currency",
+							label: __("Total Deposit Collected"),
+							default: frm.doc.deposit_received || 0,
+						},
+					],
+					(values) => {
+						frappe.call({
+							method: "cloting.rental.api.rental_booking.record_booking_payment",
+							args: { booking: frm.doc.name, ...values },
+							freeze: true,
+						}).then(() => frm.reload_doc());
+					},
+					__("Record Payment")
+				);
+			});
 		}
 		if (frm.doc.docstatus === 1 && ["Confirmed", "Partially Handed Over"].includes(frm.doc.booking_status)) {
 			frm.add_custom_button(__("New Handover"), () => {

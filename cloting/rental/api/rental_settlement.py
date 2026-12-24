@@ -40,7 +40,7 @@ def calculate_settlement_values(booking_name):
 			repl = frappe.db.get_value("Rental Costume Unit", insp.rental_costume_unit, "replacement_value") or 0
 			replacement += money(repl)
 
-	deposit = money(booking.deposit_received or booking.deposit_amount)
+	deposit = money(booking.deposit_received)
 	deductions = money(late_fee + damage + missing + replacement)
 	refund = money(max(deposit - deductions, 0))
 	shortfall = money(max(deductions - deposit, 0))
@@ -67,7 +67,54 @@ def calculate_rental_settlement(booking):
 	return calculate_settlement_values(booking)
 
 
+def _assert_booking_ready_for_settlement(booking_name):
+	booking = frappe.get_doc("Rental Booking", booking_name)
+	if booking.docstatus != 1 or booking.booking_status != "Settlement Pending":
+		frappe.throw(_("Booking {0} is not ready for settlement.").format(booking.name))
+
+	handed_units = {
+		row[0]
+		for row in frappe.db.sql(
+			"""
+			SELECT DISTINCT i.rental_costume_unit
+			FROM `tabRental Handover Item` i
+			INNER JOIN `tabRental Handover` h ON h.name = i.parent
+			WHERE h.docstatus = 1 AND h.rental_booking = %s
+			""",
+			booking.name,
+		)
+	}
+	returned_units = {
+		row[0]
+		for row in frappe.db.sql(
+			"""
+			SELECT DISTINCT i.rental_costume_unit
+			FROM `tabRental Return Item` i
+			INNER JOIN `tabRental Return` r ON r.name = i.parent
+			WHERE r.docstatus = 1 AND r.rental_booking = %s
+			""",
+			booking.name,
+		)
+	}
+	inspected_units = {
+		row[0]
+		for row in frappe.db.sql(
+			"""
+			SELECT DISTINCT rental_costume_unit
+			FROM `tabRental Inspection`
+			WHERE docstatus = 1 AND rental_booking = %s
+			""",
+			booking.name,
+		)
+	}
+	if not handed_units or not handed_units.issubset(returned_units):
+		frappe.throw(_("All handed-over units must be returned before settlement."))
+	if not handed_units.issubset(inspected_units):
+		frappe.throw(_("Every returned unit must have a submitted inspection before settlement."))
+
+
 def validate_settlement(doc):
+	_assert_booking_ready_for_settlement(doc.rental_booking)
 	if frappe.db.exists(
 		"Rental Settlement",
 		{"rental_booking": doc.rental_booking, "name": ["!=", doc.name], "docstatus": ["<", 2]},
